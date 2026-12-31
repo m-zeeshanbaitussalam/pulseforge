@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pulseforge"
+version = "0.1.0"
+description = "Cross-platform, zero-LLVM pulse-level quantum control framework, compiler, Lindblad simulator, analytical GRAPE optimizer, and interactive studio."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.11"
+authors = [{name = "PulseForge Contributors"}]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = [
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+studio = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "pydantic>=2.6",
+]
+dev = [
+    "pytest>=8.0",
+    "httpx>=0.27",
+]
+all = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "pydantic>=2.6",
+    "pytest>=8.0",
+    "httpx>=0.27",
+]
+
+[project.scripts]
+pulseforge = "pulseforge.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["pulseforge*"]
+
+[tool.setuptools.package-data]
+pulseforge = ["studio/static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["versions", ".venv"]
+addopts = "-v"
