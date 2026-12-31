@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseForge Studio — Quantum Pulse Control IDE</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Instrument Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M2 12c2.5 0 3.2-7 5.5-7s3 14 5.5 14 3-11 5.5-11c1.3 0 2.1 4 3.5 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">PulseForge <span class="brand-tag">STUDIO</span></div>
+          <div class="brand-sub">Zero-LLVM · Native Cross-Platform Quantum Pulse IDE</div>
+        </div>
+      </div>
+
+      <div class="preset-strip" id="presetStrip">
+        <label class="inline-label" for="presetSelect">Experiment</label>
+        <select id="presetSelect" class="select-compact"></select>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="status-pill" id="engineStatus">READY</span>
+        <button class="btn btn-primary" id="runBtn">Run Simulation</button>
+      </div>
+    </header>
+
+    <div class="workspace-grid">
+      <!-- Left Control Rail -->
+      <aside class="sidebar">
+        <section class="panel-block">
+          <div class="section-title">Quantum System</div>
+          <div class="field">
+            <label for="systemSelect">Processor Model</label>
+            <select id="systemSelect"></select>
+          </div>
+          <div class="field">
+            <label for="modeSelect">Sequence Mode</label>
+            <select id="modeSelect">
+              <option value="single">Single-Qudit Pulse</option>
+              <option value="ramsey">Ramsey (π/2 – Wait – π/2)</option>
+              <option value="qec_feedback">QEC Syndrome + Feedback</option>
+              <option value="pair">2-Qudit Coupled / Blockade</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="shapeSelect">Envelope Shape</label>
+            <select id="shapeSelect"></select>
+          </div>
+        </section>
+
+        <section class="panel-block">
+          <div class="section-title">Pulse Parameters</div>
+          <div class="slider-field">
+            <div class="slider-head"><span>Duration</span><output id="outDuration">32 ns</output></div>
+            <input type="range" id="inDuration" min="4" max="200" step="1" value="32" />
+          </div>
+          <div class="slider-field">
+            <div class="slider-head"><span>Amplitude (DAC)</span><output id="outAmp">0.164</output></div>
+            <input type="range" id="inAmp" min="0" max="1" step="0.002" value="0.164" />
+          </div>
+          <div class="slider-field">
+            <div class="slider-head"><span>Gaussian σ</span><output id="outSigma">8 ns</output></div>
+            <input type="range" id="inSigma" min="1" max="60" step="0.5" value="8" />
+          </div>
+          <div class="slider-field">
+            <div class="slider-head"><span>DRAG β</span><output id="outBeta">0.00 ns</output></div>
+            <input type="range" id="inBeta" min="-2" max="2" step="0.01" value="0" />
+          </div>
+          <div class="slider-field">
+            <div class="slider-head"><span>Virtual-Z Phase</span><output id="outPhase">0°</output></div>
+            <input type="range" id="inPhase" min="-180" max="180" step="1" value="0" />
+          </div>
+          <div class="slider-field">
+            <div class="slider-head"><span>Carrier Detuning</span><output id="outDetuning">0.0 MHz</output></div>
+            <input type="range" id="inDetuning" min="-20" max="20" step="0.5" value="0" />
+          </div>
+          <div class="slider-field" id="waitField">
+            <div class="slider-head"><span>Idle / Entangle Wait</span><output id="outWait">120 ns</output></div>
+            <input type="range" id="inWait" min="0" max="600" step="4" value="120" />
+          </div>
+          <label class="toggle-row">
+            <input type="checkbox" id="inNoise" />
+            <span>Open-System Lindblad (T₁, T₂)</span>
+          </label>
+        </section>
+
+        <section class="panel-block" id="latencyControls">
+          <div class="section-title">Real-Time Feedback Budget</div>
+          <div class="slider-field">
+            <div class="slider-head"><span>Decoder Compute</span><output id="outDecLat">320 ns</output></div>
+            <input type="range" id="inDecLat" min="40" max="900" step="10" value="320" />
+          </div>
+          <div class="slider-field">
+            <div class="slider-head"><span>Link Round-Trip</span><output id="outLinkLat">140 ns</output></div>
+            <input type="range" id="inLinkLat" min="0" max="600" step="10" value="140" />
+          </div>
+          <div class="slider-field">
+            <div class="slider-head"><span>Hard Budget</span><output id="outBudget">700 ns</output></div>
+            <input type="range" id="inBudget" min="100" max="1400" step="10" value="700" />
+          </div>
+        </section>
+      </aside>
+
+      <!-- Main Content Stage -->
+      <main class="main-stage">
+        <!-- View Tabs -->
+        <nav class="tab-bar" role="tablist">
+          <button class="tab active" data-tab="workbench">Workbench</button>
+          <button class="tab" data-tab="grape">GRAPE Optimal Control</button>
+          <button class="tab" data-tab="exports">IR &amp; Open Backends</button>
+          <button class="tab" data-tab="bench">QEC Scaling Bench</button>
+        </nav>
+
+        <!-- KPI Strip -->
+        <div class="kpi-strip">
+          <div class="kpi-card">
+            <div class="kpi-label">Schedule Duration</div>
+            <div class="kpi-value" id="kpiDuration">—</div>
+            <div class="kpi-sub" id="kpiOps">— ops</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Populations (|0⟩ / |1⟩)</div>
+            <div class="kpi-value" id="kpiPops">—</div>
+            <div class="kpi-sub" id="kpiLeak">leakage: —</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Purity / 99% BW</div>
+            <div class="kpi-value" id="kpiPurity">—</div>
+            <div class="kpi-sub" id="kpiBw">BW: — MHz</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Latency Verifier</div>
+            <div class="kpi-value" id="kpiLatency">—</div>
+            <div class="kpi-sub" id="kpiSlack">slack: —</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Compile Time</div>
+            <div class="kpi-value" id="kpiCompile">—</div>
+            <div class="kpi-sub" id="kpiSeqContract">contract: —</div>
+          </div>
+        </div>
+
+        <!-- TAB 1: WORKBENCH -->
+        <section class="tab-panel active" id="tab-workbench">
+          <div class="charts-grid">
+            <div class="card card-wide">
+              <div class="card-head">
+                <div>
+                  <h3>Multi-Track Pulse Timeline</h3>
+                  <span class="card-meta" id="timelineMeta">I(t) cyan · Q(t) amber · |Ω(t)| slate</span>
+                </div>
+                <div class="hover-readout" id="timelineReadout">Hover waveform to inspect</div>
+              </div>
+              <canvas id="timelineCanvas" height="230"></canvas>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3>3D Bloch Trajectory</h3>
+                  <span class="card-meta">Drag to orbit · Qubit subspace</span>
+                </div>
+                <span class="mono-dim" id="blochReadout">(0.00, 0.00, 1.00)</span>
+              </div>
+              <canvas id="blochCanvas" height="260"></canvas>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3>State Populations &amp; Leakage</h3>
+                  <span class="card-meta" id="popMeta">Reduced density diagonal over time</span>
+                </div>
+              </div>
+              <canvas id="popCanvas" height="260"></canvas>
+            </div>
+
+            <div class="card card-wide">
+              <div class="card-head">
+                <div>
+                  <h3 id="bottomCardTitle">Critical-Path Latency &amp; Readout Diagnostics</h3>
+                  <span class="card-meta" id="bottomCardMeta">Real-time causal edges, slack &amp; simulated IQ blobs</span>
+                </div>
+                <div class="seg-toggle">
+                  <button class="seg active" data-subview="latency">Latency Gantt</button>
+                  <button class="seg" data-subview="iq">IQ Readout Shots</button>
+                </div>
+              </div>
+              <div id="subview-latency">
+                <canvas id="latencyCanvas" height="165"></canvas>
+                <div class="diag-list" id="diagList"></div>
+              </div>
+              <div id="subview-iq" style="display:none">
+                <div class="iq-layout">
+                  <canvas id="iqCanvas" height="210"></canvas>
+                  <div class="shot-stats" id="shotStats"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: GRAPE OPTIMAL CONTROL -->
+        <section class="tab-panel" id="tab-grape">
+          <div class="card grape-controls">
+            <div class="grape-grid">
+              <div class="field">
+                <label for="grapeGate">Target Gate</label>
+                <select id="grapeGate">
+                  <option value="X">X (π)</option>
+                  <option value="SX">√X (π/2)</option>
+                  <option value="Y">Y (π)</option>
+                  <option value="H">Hadamard</option>
+                  <option value="T">T (π/4 Z)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="grapeDur">Duration (ns)</label>
+                <input type="number" id="grapeDur" value="28" min="8" max="120" step="2" />
+              </div>
+              <div class="field">
+                <label for="grapeSlices">Slices</label>
+                <input type="number" id="grapeSlices" value="28" min="8" max="80" step="4" />
+              </div>
+              <div class="field">
+                <label for="grapeAmp">Max Amp</label>
+                <input type="number" id="grapeAmp" value="0.65" min="0.1" max="1.0" step="0.05" />
+              </div>
+              <div class="field">
+                <label for="grapeSmooth">Smoothness λ</label>
+                <input type="number" id="grapeSmooth" value="0.02" min="0" max="0.2" step="0.005" />
+              </div>
+              <div class="field">
+                <label for="grapeIters">Iterations</label>
+                <input type="number" id="grapeIters" value="220" min="40" max="500" step="20" />
+              </div>
+            </div>
+            <div class="grape-actions">
+              <button class="btn btn-primary" id="runGrapeBtn">Synthesize Optimal Pulse</button>
+              <button class="btn btn-secondary" id="loadGrapeBtn" disabled>Simulate in Workbench</button>
+              <span class="grape-badge" id="grapeBadge">Ready — analytical Fréchet-derivative GRAPE (3-level leakage-aware)</span>
+            </div>
+          </div>
+
+          <div class="charts-grid two-col">
+            <div class="card">
+              <div class="card-head">
+                <h3>Subspace Gate Fidelity Convergence</h3>
+                <span class="mono-dim" id="grapeFidReadout">—</span>
+              </div>
+              <canvas id="grapeConvCanvas" height="240"></canvas>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <h3>Synthesized Optimal I/Q Pulse</h3>
+                <span class="mono-dim" id="grapeBwReadout">—</span>
+              </div>
+              <canvas id="grapeWaveCanvas" height="240"></canvas>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Generated Python Snippet</h3>
+              <button class="btn btn-ghost" id="copyGrapeCode">Copy</button>
+            </div>
+            <pre class="code-box" id="grapeSnippet"># Click "Synthesize Optimal Pulse" to run analytical GRAPE.</pre>
+          </div>
+        </section>
+
+        <!-- TAB 3: EXPORTS & IR -->
+        <section class="tab-panel" id="tab-exports">
+          <div class="card">
+            <div class="card-head">
+              <div class="seg-toggle" id="exportToggle">
+                <button class="seg active" data-export="ir_text">PulseIR</button>
+                <button class="seg" data-export="openpulse">OpenQASM 3 / OpenPulse</button>
+                <button class="seg" data-export="q1asm">Q1ASM-style</button>
+                <button class="seg" data-export="seqc">SeqC-style</button>
+                <button class="seg" data-export="ir_json">PulseIR JSON</button>
+              </div>
+              <div class="export-right">
+                <span class="status-pill" id="contractBadge">CONTRACT: —</span>
+                <button class="btn btn-ghost" id="copyExportBtn">Copy</button>
+              </div>
+            </div>
+            <pre class="code-box code-tall" id="exportCode"></pre>
+          </div>
+        </section>
+
+        <!-- TAB 4: SCALING BENCHMARK -->
+        <section class="tab-panel" id="tab-bench">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>Rotated Surface-Code Compile Scaling (Pure Python, Zero LLVM)</h3>
+                <span class="card-meta">Real live measurement: distance-31 = 1,921 qudits, 960 readouts, multi-controller sync + decoder check</span>
+              </div>
+              <button class="btn btn-primary" id="runBenchBtn">Run Live Benchmark (d=3..31)</button>
+            </div>
+            <canvas id="benchCanvas" height="230"></canvas>
+            <div class="table-wrap">
+              <table class="data-table" id="benchTable">
+                <thead>
+                  <tr>
+                    <th>Distance</th>
+                    <th>Qudits</th>
+                    <th>Ancilla Readouts</th>
+                    <th>Controllers</th>
+                    <th>IR Ops</th>
+                    <th>Cycle Length</th>
+                    <th>Compile Time</th>
+                    <th>Latency Check</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td colspan="8" class="muted-cell">Click "Run Live Benchmark" to measure compilation on this machine.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
